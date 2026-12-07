@@ -434,7 +434,7 @@ const toggleWindowedFullscreen = async (win) => {
         if (${windowedFullscreenState}) {
           const div = document.createElement('div');
           div.id = 'ytdeskop-windowed-fs-indicator';
-          div.textContent = 'Windowed Fullscreen (Press F to exit)';
+          div.textContent = 'Windowed Fullscreen (Press Ctrl+Shift+F to exit)';
           document.body.appendChild(div);
           setTimeout(() => div.remove(), 3000);
         }
@@ -547,7 +547,7 @@ const injectSettingsMenu = async (win) => {
               <span class="setting-label">Shortcuts</span>
               <div class="setting-item">
                 <span class="setting-title">Toggle Windowed FS</span>
-                <span class="ytdeskop-shortcut"><kbd>F</kbd></span>
+                <span class="ytdeskop-shortcut"><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd></span>
               </div>
               <div class="setting-item">
                 <span class="setting-title">Picture-in-Picture</span>
@@ -634,8 +634,8 @@ const injectSettingsMenu = async (win) => {
 
         // Keyboard shortcuts
         document.addEventListener('keydown', (e) => {
-          // F - Windowed fullscreen
-          if (e.key.toLowerCase() === 'f' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+          // Ctrl+Shift+F - Windowed fullscreen
+          if (e.key.toLowerCase() === 'f' && (e.ctrlKey || e.metaKey) && e.shiftKey && !e.altKey) {
             const target = e.target;
             const isInput = target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable;
             if (!isInput) {
@@ -871,9 +871,10 @@ if (!app.requestSingleInstanceLock()) {
         console.error(`Failed to register PiP shortcut: ${error.message}`);
       }
 
-      // Register global shortcut for Windowed Fullscreen (F)
+      // Register global shortcut for Windowed Fullscreen (Ctrl+Shift+F)
+      // Using Ctrl+Shift+F instead of F to avoid conflict with YouTube's native fullscreen
       try {
-        const registered = globalShortcut.register('F', () => {
+        const registered = globalShortcut.register('Control+Shift+F', () => {
           try {
             if (mainWindow) toggleWindowedFullscreen(mainWindow);
             else console.warn('Windowed fullscreen shortcut fired but mainWindow is null');
@@ -882,9 +883,9 @@ if (!app.requestSingleInstanceLock()) {
           }
         });
         if (!registered) {
-          console.warn('Failed to register F global shortcut (may conflict with another app)');
+          console.warn('Failed to register Ctrl+Shift+F global shortcut (may conflict with another app)');
         } else {
-          console.log('Windowed fullscreen shortcut F registered');
+          console.log('Windowed fullscreen shortcut Ctrl+Shift+F registered');
         }
       } catch (error) {
         console.error(`Failed to register windowed fullscreen shortcut: ${error.message}`);
