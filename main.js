@@ -167,24 +167,40 @@ const themeDocument = async (contents) => {
   const theme = readTheme();
   if (!theme) return;
 
-  contents.insertCSS(theme).catch((error) => {
+  await contents.insertCSS(theme).catch((error) => {
     console.error(`Glass theme injection failed: ${error.message}`);
   });
 
   // Inject a PiP button so users can toggle picture-in-picture even when the
   // global shortcut is intercepted by the window manager on Linux.
-  contents.executeJavaScript(`
+  await contents.executeJavaScript(`
     (() => {
       if (document.getElementById('ytdeskop-pip-button')) return;
+      
+      // Create Trusted Types policy to allow innerHTML
+      let policy = null;
+      if (window.trustedTypes && typeof window.trustedTypes.createPolicy === 'function') {
+        try {
+          policy = window.trustedTypes.createPolicy('ytdeskop', {
+            createHTML: (html) => html
+          });
+        } catch (e) {}
+      }
+      
       const style = document.createElement('style');
       style.textContent = ${JSON.stringify(PIP_BUTTON_CSS)};
       document.documentElement.appendChild(style);
-      const wrapper = document.createElement('div');
-      wrapper.innerHTML = ${JSON.stringify(PIP_BUTTON_HTML)};
-      document.body.appendChild(wrapper.firstElementChild);
+      
+      // Create button element programmatically instead of using innerHTML
+      const btn = document.createElement('button');
+      btn.id = 'ytdeskop-pip-button';
+      btn.title = 'Picture in Picture (Ctrl+Shift+P)';
+      const pipHtml = ${JSON.stringify(PIP_BUTTON_HTML)};
+      btn.innerHTML = (policy && typeof policy.createHTML === 'function') ? policy.createHTML(pipHtml) : pipHtml;
+      document.body.appendChild(btn);
 
       // Click handler for the PiP button
-      document.getElementById('ytdeskop-pip-button').addEventListener('click', () => {
+      btn.addEventListener('click', () => {
         if (window.ytdAPI && window.ytdAPI.togglePip) {
           window.ytdAPI.togglePip();
         }
@@ -192,9 +208,10 @@ const themeDocument = async (contents) => {
     })()
   `).catch((error) => {
     console.error(`PiP button injection failed: ${error.message}`);
+    console.error(`PiP button injection stack: ${error.stack}`);
   });
 
-  contents.executeJavaScript(
+  await contents.executeJavaScript(
     `document.documentElement.setAttribute(${JSON.stringify(THEME_MARKER)}, '')`
   ).catch((error) => {
     console.error(`Glass theme marker could not be set: ${error.message}`);
@@ -451,119 +468,138 @@ const toggleWindowedFullscreen = async (win) => {
 };
 
 // --- Floating Settings Menu support ---
+const SETTINGS_BUTTON_HTML = `<svg viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.31.06-.63.06-.94 0-.31-.02-.63-.06-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.59-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.56.24-1.09.56-1.59.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.04.31-.06.63-.06.94s.02.63.06.94l-2.03 1.58c-.12.21-.08.47.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.56.38 1.09.7 1.59.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .43-.17-.47.41l.36 2.54c.56-.24 1.09-.56-1.59.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.2-.14.23-.41.12-.61l-2.03-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg>`;
+
+const SETTINGS_PANEL_HTML = `
+  <header>
+    <h3>Settings</h3>
+    <button id="ytdeskop-settings-close" aria-label="Close">×</button>
+  </header>
+  <section>
+    <div class="setting-group">
+      <span class="setting-label">Video</span>
+      <div class="setting-item">
+        <div class="setting-info">
+          <span class="setting-title">Windowed Fullscreen</span>
+          <span class="setting-description">Cinema mode within the app window</span>
+        </div>
+        <button class="ytdeskop-toggle" id="ytdeskop-toggle-windowed-fs" aria-label="Toggle windowed fullscreen"></button>
+      </div>
+      <div class="setting-item">
+        <div class="setting-info">
+          <span class="setting-title">Auto HD</span>
+          <span class="setting-description">Always play at highest quality</span>
+        </div>
+        <button class="ytdeskop-toggle" id="ytdeskop-toggle-auto-hd" aria-label="Toggle auto HD"></button>
+      </div>
+      <div class="setting-item">
+        <div class="setting-info">
+          <span class="setting-title">Theatre Mode</span>
+          <span class="setting-description">Default to theatre mode on watch pages</span>
+        </div>
+        <button class="ytdeskop-toggle" id="ytdeskop-toggle-theatre" aria-label="Toggle theatre mode"></button>
+      </div>
+    </div>
+    <div class="setting-group">
+      <span class="setting-label">Interface</span>
+      <div class="setting-item">
+        <div class="setting-info">
+          <span class="setting-title">Compact Mode</span>
+          <span class="setting-description">Reduce spacing for more content</span>
+        </div>
+        <button class="ytdeskop-toggle" id="ytdeskop-toggle-compact" aria-label="Toggle compact mode"></button>
+      </div>
+      <div class="setting-item">
+        <div class="setting-info">
+          <span class="setting-title">Hide Shorts</span>
+          <span class="setting-description">Remove Shorts from home feed</span>
+        </div>
+        <button class="ytdeskop-toggle" id="ytdeskop-toggle-hide-shorts" aria-label="Toggle hide shorts"></button>
+      </div>
+    </div>
+    <div class="setting-group">
+      <span class="setting-label">Playback</span>
+      <div class="setting-item">
+        <div class="setting-info">
+          <span class="setting-title">Default Speed</span>
+          <span class="setting-description">Set default playback speed</span>
+        </div>
+        <select class="ytdeskop-select" id="ytdeskop-select-speed">
+          <option value="0.25">0.25x</option>
+          <option value="0.5">0.5x</option>
+          <option value="0.75">0.75x</option>
+          <option value="1" selected>1x (Normal)</option>
+          <option value="1.25">1.25x</option>
+          <option value="1.5">1.5x</option>
+          <option value="1.75">1.75x</option>
+          <option value="2">2x</option>
+        </select>
+      </div>
+      <div class="setting-item">
+        <div class="setting-info">
+          <span class="setting-title">Auto-play Next</span>
+          <span class="setting-description">Automatically play next video</span>
+        </div>
+        <button class="ytdeskop-toggle" id="ytdeskop-toggle-autoplay" aria-label="Toggle autoplay"></button>
+      </div>
+    </div>
+    <div class="setting-group">
+      <span class="setting-label">Shortcuts</span>
+      <div class="setting-item">
+        <span class="setting-title">Toggle Windowed FS</span>
+        <span class="ytdeskop-shortcut"><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd></span>
+      </div>
+      <div class="setting-item">
+        <span class="setting-title">Picture-in-Picture</span>
+        <span class="ytdeskop-shortcut"><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd></span>
+      </div>
+      <div class="setting-item">
+        <span class="setting-title">Open Settings</span>
+        <span class="ytdeskop-shortcut"><kbd>Ctrl</kbd>+<kbd>,</kbd></span>
+      </div>
+      <div class="setting-item">
+        <span class="setting-title">Focus Search</span>
+        <span class="ytdeskop-shortcut"><kbd>/</kbd></span>
+      </div>
+    </div>
+  </section>
+`;
+
 const injectSettingsMenu = async (win) => {
   try {
     if (!win || win.isDestroyed()) return;
 
+    // First test with a simple injection
+    await win.webContents.executeJavaScript(`console.log('Settings injection test'); document.body.setAttribute('data-settings-test', 'ok');`).catch((error) => {
+      console.error(`Settings simple test failed: ${error.message}`);
+    });
+
     await win.webContents.executeJavaScript(`
       (() => {
         if (document.getElementById('ytdeskop-settings-button')) return;
+        
+        // Create Trusted Types policy to allow innerHTML
+        let policy = null;
+        if (window.trustedTypes && typeof window.trustedTypes.createPolicy === 'function') {
+          try {
+            policy = window.trustedTypes.createPolicy('ytdeskop', {
+              createHTML: (html) => html
+            });
+          } catch (e) {}
+        }
 
         // Settings button
         const btn = document.createElement('button');
         btn.id = 'ytdeskop-settings-button';
         btn.title = 'Settings (Ctrl+,)';
-        btn.innerHTML = \`
-          <svg viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.31.06-.63.06-.94 0-.31-.02-.63-.06-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.59-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.56.24-1.09.56-1.59.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.04.31-.06.63-.06.94s.02.63.06.94l-2.03 1.58c-.12.21-.08.47.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.56.38 1.09.7 1.59.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .43-.17.47-.41l.36-2.54c.56-.24 1.09-.56 1.59-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.2-.14.23-.41.12-.61l-2.03-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg>
-        \`;
+        const btnHtml = ${JSON.stringify(SETTINGS_BUTTON_HTML)};
+        btn.innerHTML = (policy && typeof policy.createHTML === 'function') ? policy.createHTML(btnHtml) : btnHtml;
 
         // Settings panel
         const panel = document.createElement('div');
         panel.id = 'ytdeskop-settings-panel';
-        panel.innerHTML = \`
-          <header>
-            <h3>Settings</h3>
-            <button id="ytdeskop-settings-close" aria-label="Close">×</button>
-          </header>
-          <section>
-            <div class="setting-group">
-              <span class="setting-label">Video</span>
-              <div class="setting-item">
-                <div class="setting-info">
-                  <span class="setting-title">Windowed Fullscreen</span>
-                  <span class="setting-description">Cinema mode within the app window</span>
-                </div>
-                <button class="ytdeskop-toggle" id="ytdeskop-toggle-windowed-fs" aria-label="Toggle windowed fullscreen"></button>
-              </div>
-              <div class="setting-item">
-                <div class="setting-info">
-                  <span class="setting-title">Auto HD</span>
-                  <span class="setting-description">Always play at highest quality</span>
-                </div>
-                <button class="ytdeskop-toggle" id="ytdeskop-toggle-auto-hd" aria-label="Toggle auto HD"></button>
-              </div>
-              <div class="setting-item">
-                <div class="setting-info">
-                  <span class="setting-title">Theatre Mode</span>
-                  <span class="setting-description">Default to theatre mode on watch pages</span>
-                </div>
-                <button class="ytdeskop-toggle" id="ytdeskop-toggle-theatre" aria-label="Toggle theatre mode"></button>
-              </div>
-            </div>
-            <div class="setting-group">
-              <span class="setting-label">Interface</span>
-              <div class="setting-item">
-                <div class="setting-info">
-                  <span class="setting-title">Compact Mode</span>
-                  <span class="setting-description">Reduce spacing for more content</span>
-                </div>
-                <button class="ytdeskop-toggle" id="ytdeskop-toggle-compact" aria-label="Toggle compact mode"></button>
-              </div>
-              <div class="setting-item">
-                <div class="setting-info">
-                  <span class="setting-title">Hide Shorts</span>
-                  <span class="setting-description">Remove Shorts from home feed</span>
-                </div>
-                <button class="ytdeskop-toggle" id="ytdeskop-toggle-hide-shorts" aria-label="Toggle hide shorts"></button>
-              </div>
-            </div>
-            <div class="setting-group">
-              <span class="setting-label">Playback</span>
-              <div class="setting-item">
-                <div class="setting-info">
-                  <span class="setting-title">Default Speed</span>
-                  <span class="setting-description">Set default playback speed</span>
-                </div>
-                <select class="ytdeskop-select" id="ytdeskop-select-speed">
-                  <option value="0.25">0.25x</option>
-                  <option value="0.5">0.5x</option>
-                  <option value="0.75">0.75x</option>
-                  <option value="1" selected>1x (Normal)</option>
-                  <option value="1.25">1.25x</option>
-                  <option value="1.5">1.5x</option>
-                  <option value="1.75">1.75x</option>
-                  <option value="2">2x</option>
-                </select>
-              </div>
-              <div class="setting-item">
-                <div class="setting-info">
-                  <span class="setting-title">Auto-play Next</span>
-                  <span class="setting-description">Automatically play next video</span>
-                </div>
-                <button class="ytdeskop-toggle" id="ytdeskop-toggle-autoplay" aria-label="Toggle autoplay"></button>
-              </div>
-            </div>
-            <div class="setting-group">
-              <span class="setting-label">Shortcuts</span>
-              <div class="setting-item">
-                <span class="setting-title">Toggle Windowed FS</span>
-                <span class="ytdeskop-shortcut"><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd></span>
-              </div>
-              <div class="setting-item">
-                <span class="setting-title">Picture-in-Picture</span>
-                <span class="ytdeskop-shortcut"><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd></span>
-              </div>
-              <div class="setting-item">
-                <span class="setting-title">Open Settings</span>
-                <span class="ytdeskop-shortcut"><kbd>Ctrl</kbd>+<kbd>,</kbd></span>
-              </div>
-              <div class="setting-item">
-                <span class="setting-title">Focus Search</span>
-                <span class="ytdeskop-shortcut"><kbd>/</kbd></span>
-              </div>
-            </div>
-          </section>
-        \`;
+        const panelHtml = ${JSON.stringify(SETTINGS_PANEL_HTML)};
+        panel.innerHTML = (policy && typeof policy.createHTML === 'function') ? policy.createHTML(panelHtml) : panelHtml;
 
         document.body.appendChild(btn);
         document.body.appendChild(panel);
@@ -670,9 +706,11 @@ const injectSettingsMenu = async (win) => {
       })()
     `).catch((error) => {
       console.error(`Settings menu injection failed: ${error.message}`);
+      console.error(`Settings menu injection stack: ${error.stack}`);
     });
   } catch (error) {
     console.error(`injectSettingsMenu error: ${error.message}`);
+    console.error(`injectSettingsMenu stack: ${error.stack}`);
   }
 };
 
@@ -738,8 +776,13 @@ function createWindow() {
   win.webContents.on('did-finish-load', async () => {
     if (!isYouTubeUrl(win.webContents.getURL())) return;
     applyTheme(win.webContents);
-    // Inject settings menu after theme is applied
-    await injectSettingsMenu(win);
+  });
+
+  // Inject settings menu on dom-ready to ensure DOM is fully constructed
+  win.webContents.on('dom-ready', async () => {
+    if (!isYouTubeUrl(win.webContents.getURL())) return;
+    // Small delay to ensure YouTube's SPA has rendered
+    setTimeout(() => injectSettingsMenu(win), 500);
   });
 
   // Handle window close - close PiP window too
