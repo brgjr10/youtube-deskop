@@ -308,34 +308,76 @@ const getVideoInfo = async (win) => {
   try {
     const info = await contents.executeJavaScript(`
       (() => {
-        // Try multiple ways to find the video element
-        let video = document.querySelector('video');
+        // YouTube's modern player uses multiple strategies
+        // 1. Look for the main video element in the player
+        const player = document.querySelector('#movie_player, .html5-video-player');
+        let video = player?.querySelector('video');
         
-        // YouTube may have video in shadow DOM or other containers
+        // 2. If not in player, search for any video element with src or currentSrc
         if (!video) {
-          // Walk up the tree to find any video element
-          let node = document.body;
-          while (node) {
-            const found = node.querySelector('video');
-            if (found) { video = found; break; }
-            node = node.parentNode;
+          const videos = document.querySelectorAll('video');
+          for (const v of videos) {
+            if (v.src || v.currentSrc || v.readyState > 0) {
+              video = v;
+              break;
+            }
           }
         }
         
-        if (!video) return null;
+        // 3. Fallback: first video element
+        if (!video) {
+          video = document.querySelector('video');
+        }
+        
+        // 4. Check YouTube's internal player API
+        if (!video && window.ytplayer && window.ytplayer.getVideoEmbedCode) {
+          // Try to get from ytplayer
+        }
+        
+        if (!video) {
+          console.log('No video element found');
+          return null;
+        }
         
         let videoId = null;
         const url = window.location.href;
         
         // Try to get video ID from URL
-        const match = url.match(/[?&]v=([^&]+)/) || url.match(/youtu\.be\/([^?&]+)/) || url.match(/\/embed\/([^?&]+)/);
-        if (match) videoId = match[1];
+        const urlMatch = url.match(/[?&]v=([^&]+)/) || url.match(/youtu\.be\/([^?&]+)/) || url.match(/\/embed\/([^?&]+)/);
+        if (urlMatch) videoId = urlMatch[1];
         
         // Also try to get from video data attributes
         if (!videoId) {
           const match = video.getAttribute('data-video-id') || video.getAttribute('data-yt-id');
           if (match) videoId = match;
         }
+        
+        // Try YouTube's player API for video ID
+        if (!videoId && player && player.getVideoData) {
+          try {
+            const data = player.getVideoData();
+            if (data && data.video_id) videoId = data.video_id;
+          } catch (e) {}
+        }
+        
+        // Try YouTube's global player reference
+        if (!videoId && window.ytInitialData) {
+          try {
+            const data = window.ytInitialData;
+            // Navigate ytInitialData structure for video ID
+            const contents = data?.contents?.twoColumnWatchNextResults?.results?.results?.contents;
+            if (contents) {
+              for (const item of contents) {
+                if (item?.videoPrimaryInfoRenderer) {
+                  videoId = item.videoPrimaryInfoRenderer?.videoActions?.menuRenderer?.topLevelButtons?.[0]?.buttonRenderer?.navigationEndpoint?.watchEndpoint?.videoId;
+                  if (videoId) break;
+                }
+              }
+            }
+          } catch (e) {}
+        }
+        
+        console.log('Found video:', { videoId, currentTime: video.currentTime, paused: video.paused, duration: video.duration });
         
         return {
           videoId,
