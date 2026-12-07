@@ -1958,3 +1958,576 @@ ytd-app[player-fullscreened] #masthead-container.ytd-app {
 ytd-app[player-fullscreened] #page-manager {
     margin-top: 0 !important;
 }
+
+/* ==========================================================================
+   21. WINDOWED FULLSCREEN (CINEMA MODE)
+   A floating fullscreen video player that stays within the app window.
+   Activated via a button in the player controls or keyboard shortcut (F).
+   ========================================================================== */
+ytd-app[windowed-fullscreen] #masthead-container.ytd-app {
+    display: none !important;
+}
+
+ytd-app[windowed-fullscreen] #page-manager {
+    margin-top: 0 !important;
+}
+
+ytd-app[windowed-fullscreen] ytd-watch-flexy {
+    height: 100vh !important;
+    max-height: 100vh !important;
+}
+
+ytd-app[windowed-fullscreen] #primary.ytd-watch-flexy,
+ytd-app[windowed-fullscreen] #primary-inner.ytd-watch-flexy {
+    height: 100% !important;
+    max-height: 100% !important;
+}
+
+ytd-app[windowed-fullscreen] #movie_player.ytd-watch-flexy,
+ytd-app[windowed-fullscreen] .html5-video-player.ytd-watch-flexy {
+    height: 100% !important;
+    width: 100% !important;
+    max-height: 100% !important;
+    max-width: 100% !important;
+}
+
+ytd-app[windowed-fullscreen] #secondary.ytd-watch-flexy,
+ytd-app[windowed-fullscreen] ytd-comments.ytd-watch-flexy,
+ytd-app[windowed-fullscreen] ytd-engagement-panel-section-list-renderer.ytd-watch-flexy {
+    display: none !important;
+}
+
+/* Windowed fullscreen button in player controls */
+.ytp-windowed-fullscreen-button {
+    background: var(--ios-glass-1) !important;
+    border: 1px solid var(--ios-hairline) !important;
+    border-radius: var(--ios-r-pill) !important;
+    backdrop-filter: blur(16px) !important;
+    -webkit-backdrop-filter: blur(16px) !important;
+    color: var(--ios-text) !important;
+    padding: 4px 12px !important;
+    font-size: 12px !important;
+    font-weight: 600 !important;
+    transition: background-color var(--ios-dur-fast) ease,
+                border-color var(--ios-dur-fast) ease,
+                transform var(--ios-dur-fast) var(--ios-spring) !important;
+}
+
+.ytp-windowed-fullscreen-button:hover {
+    background: var(--ios-glass-3) !important;
+    border-color: var(--ios-hairline-strong) !important;
+}
+
+.ytp-windowed-fullscreen-button:active {
+    transform: scale(0.96) !important;
+}
+
+/* Windowed fullscreen indicator */
+#ytdeskop-windowed-fs-indicator {
+    position: fixed !important;
+    top: 12px !important;
+    left: 50% !important;
+    transform: translateX(-50%) !important;
+    z-index: 2147483647 !important;
+    background: var(--ios-glass-3) !important;
+    backdrop-filter: blur(var(--ios-blur-strong)) saturate(var(--ios-saturate)) !important;
+    -webkit-backdrop-filter: blur(var(--ios-blur-strong)) saturate(var(--ios-saturate)) !important;
+    border: 1px solid var(--ios-hairline-strong) !important;
+    border-radius: var(--ios-r-pill) !important;
+    padding: 6px 16px !important;
+    color: var(--ios-text) !important;
+    font-size: 12px !important;
+    font-weight: 600 !important;
+    box-shadow: var(--ios-shadow-lg) !important;
+    animation: ytdeskop-fade-in var(--ios-dur-fast) var(--ios-spring) !important;
+    pointer-events: none !important;
+}
+
+@keyframes ytdeskop-fade-in {
+    from { opacity: 0; transform: translateX(-50%) translateY(-10px); }
+    to { opacity: 1; transform: translateX(-50%) translateY(0); }
+}
+
+/* ==========================================================================
+   22. FLOATING SETTINGS MENU
+   ========================================================================== */
+#ytdeskop-settings-button {
+    position: fixed !important;
+    top: 88px !important;
+    right: 24px !important;
+    z-index: 2147483646 !important;
+    width: 44px !important;
+    height: 44px !important;
+    background: var(--ios-glass-2) !important;
+    backdrop-filter: blur(var(--ios-blur-strong)) saturate(var(--ios-saturate)) !important;
+    -webkit-backdrop-filter: blur(var(--ios-blur-strong)) saturate(var(--ios-saturate)) !important;
+    border: 1px solid var(--ios-hairline) !important;
+    border-radius: 50% !important;
+    box-shadow: var(--ios-shadow-md), var(--ios-rim-top) !important;
+    cursor: pointer !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    color: var(--ios-text) !important;
+    transition: background-color var(--ios-dur-fast) ease,
+                transform var(--ios-dur-fast) var(--ios-spring),
+                box-shadow var(--ios-dur-fast) ease !important;
+}
+
+#ytdeskop-settings-button:hover {
+    background: var(--ios-glass-3) !important;
+    transform: scale(1.08) !important;
+    box-shadow: var(--ios-shadow-lg) !important;
+}
+
+#ytdeskop-settings-button:active {
+    transform: scale(0.95) !important;
+}
+
+#ytdeskop-settings-button svg {
+    width: 22px !important;
+    height: 22px !important;
+    fill: currentColor !important;
+}
+
+#ytdeskop-settings-panel {
+    position: fixed !important;
+    top: 140px !important;
+    right: 24px !important;
+    z-index: 2147483647 !important;
+    width: 320px !important;
+    background: var(--ios-glass-3) !important;
+    backdrop-filter: blur(var(--ios-blur-strong)) saturate(var(--ios-saturate)) !important;
+    -webkit-backdrop-filter: blur(var(--ios-blur-strong)) saturate(var(--ios-saturate)) !important;
+    border: 1px solid var(--ios-hairline-strong) !important;
+    border-radius: var(--ios-r-lg) !important;
+    box-shadow: var(--ios-shadow-lg) !important;
+    overflow: hidden !important;
+    animation: ytdeskop-slide-in var(--ios-dur-med) var(--ios-spring) !important;
+    display: none !important;
+}
+
+#ytdeskop-settings-panel.open {
+    display: block !important;
+}
+
+@keyframes ytdeskop-slide-in {
+    from { opacity: 0; transform: translateX(20px) translateY(-10px); }
+    to { opacity: 1; transform: translateX(0) translateY(0); }
+}
+
+#ytdeskop-settings-panel header {
+    padding: 16px 20px !important;
+    border-bottom: 1px solid var(--ios-hairline) !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+}
+
+#ytdeskop-settings-panel header h3 {
+    margin: 0 !important;
+    color: var(--ios-text) !important;
+    font-size: 16px !important;
+    font-weight: 700 !important;
+}
+
+#ytdeskop-settings-panel header button {
+    background: transparent !important;
+    border: none !important;
+    color: var(--ios-text-dim) !important;
+    font-size: 20px !important;
+    cursor: pointer !important;
+    width: 32px !important;
+    height: 32px !important;
+    border-radius: 50% !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    transition: background-color var(--ios-dur-fast) ease, color var(--ios-dur-fast) ease !important;
+}
+
+#ytdeskop-settings-panel header button:hover {
+    background: var(--ios-fill-medium) !important;
+    color: var(--ios-text) !important;
+}
+
+#ytdeskop-settings-panel section {
+    padding: 12px 16px !important;
+}
+
+#ytdeskop-settings-panel .setting-group {
+    margin-bottom: 20px !important;
+}
+
+#ytdeskop-settings-panel .setting-group:last-child {
+    margin-bottom: 0 !important;
+}
+
+#ytdeskop-settings-panel .setting-label {
+    display: block !important;
+    color: var(--ios-text-muted) !important;
+    font-size: 11px !important;
+    font-weight: 700 !important;
+    letter-spacing: 0.08em !important;
+    text-transform: uppercase !important;
+    margin-bottom: 8px !important;
+}
+
+#ytdeskop-settings-panel .setting-item {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    padding: 10px 0 !important;
+    border-bottom: 1px solid var(--ios-hairline) !important;
+}
+
+#ytdeskop-settings-panel .setting-item:last-child {
+    border-bottom: none !important;
+}
+
+#ytdeskop-settings-panel .setting-info {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 2px !important;
+}
+
+#ytdeskop-settings-panel .setting-title {
+    color: var(--ios-text) !important;
+    font-size: 14px !important;
+    font-weight: 500 !important;
+}
+
+#ytdeskop-settings-panel .setting-description {
+    color: var(--ios-text-muted) !important;
+    font-size: 12px !important;
+}
+
+/* Toggle switch */
+.ytdeskop-toggle {
+    position: relative !important;
+    width: 52px !important;
+    height: 28px !important;
+    background: var(--ios-fill-soft) !important;
+    border: 1px solid var(--ios-hairline) !important;
+    border-radius: var(--ios-r-pill) !important;
+    cursor: pointer !important;
+    transition: background-color var(--ios-dur-fast) ease,
+                border-color var(--ios-dur-fast) ease !important;
+}
+
+.ytdeskop-toggle::after {
+    content: '' !important;
+    position: absolute !important;
+    top: 2px !important;
+    left: 2px !important;
+    width: 22px !important;
+    height: 22px !important;
+    background: var(--ios-text) !important;
+    border-radius: 50% !important;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3) !important;
+    transition: transform var(--ios-dur-fast) var(--ios-spring) !important;
+}
+
+.ytdeskop-toggle.active {
+    background: var(--ios-accent) !important;
+    border-color: var(--ios-accent) !important;
+}
+
+.ytdeskop-toggle.active::after {
+    transform: translateX(24px) !important;
+    background: #ffffff !important;
+}
+
+.ytdeskop-toggle:hover {
+    border-color: var(--ios-hairline-strong) !important;
+}
+
+/* Select dropdown */
+.ytdeskop-select {
+    background: var(--ios-fill-soft) !important;
+    border: 1px solid var(--ios-hairline) !important;
+    border-radius: var(--ios-r-sm) !important;
+    color: var(--ios-text) !important;
+    padding: 8px 12px !important;
+    font-size: 13px !important;
+    font-family: var(--ios-font) !important;
+    cursor: pointer !important;
+    min-width: 140px !important;
+    appearance: none !important;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23aab2c2' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") !important;
+    background-repeat: no-repeat !important;
+    background-position: right 10px center !important;
+    padding-right: 36px !important;
+}
+
+.ytdeskop-select:hover {
+    border-color: var(--ios-hairline-strong) !important;
+}
+
+.ytdeskop-select:focus {
+    outline: none !important;
+    border-color: var(--ios-accent) !important;
+    box-shadow: 0 0 0 3px rgba(88, 166, 255, 0.2) !important;
+}
+
+/* Keyboard shortcut hint */
+.ytdeskop-shortcut {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 4px !important;
+    background: var(--ios-fill-soft) !important;
+    border: 1px solid var(--ios-hairline) !important;
+    border-radius: var(--ios-r-xs) !important;
+    padding: 2px 8px !important;
+    font-size: 11px !important;
+    font-family: var(--ios-font) !important;
+    color: var(--ios-text-muted) !important;
+}
+
+.ytdeskop-shortcut kbd {
+    background: var(--ios-fill-medium) !important;
+    border: 1px solid var(--ios-hairline) !important;
+    border-radius: 4px !important;
+    padding: 1px 6px !important;
+    font-size: 10px !important;
+    font-family: var(--ios-font) !important;
+    color: var(--ios-text) !important;
+}
+
+/* Ensure settings panel stays above everything except PiP button */
+#ytdeskop-settings-panel,
+#ytdeskop-settings-button {
+    z-index: 2147483646 !important;
+}
+
+/* ==========================================================================
+   23. COMPACT MODE
+   Reduces spacing for more content density.
+   ========================================================================== */
+ytd-app[ytdeskop-compact] :root {
+    --ios-gutter: 12px !important;
+    --ios-dock-h: 56px !important;
+    --ios-content-top: calc(var(--ios-dock-top) + var(--ios-dock-h) + 8px) !important;
+}
+
+ytd-app[ytdeskop-compact] .ytLockupViewModelHost.ytLockupViewModelVertical,
+ytd-app[ytdeskop-compact] ytd-rich-grid-media,
+ytd-app[ytdeskop-compact] ytd-grid-video-renderer #dismissible {
+    padding: 6px !important;
+    margin-bottom: 16px !important;
+}
+
+ytd-app[ytdeskop-compact] ytd-rich-item-renderer {
+    margin-bottom: 16px !important;
+}
+
+ytd-app[ytdeskop-compact] .ytLockupMetadataViewModel,
+ytd-app[ytdeskop-compact] ytd-rich-grid-media #meta {
+    padding: 8px 4px 2px 4px !important;
+}
+
+ytd-app[ytdeskop-compact] ytd-feed-filter-chip-bar-renderer {
+    margin: 8px var(--ios-gutter) 12px var(--ios-gutter) !important;
+    padding: 6px !important;
+}
+
+ytd-app[ytdeskop-compact] .ytChipShapeChip,
+ytd-app[ytdeskop-compact] yt-chip-cloud-chip-renderer .chip-container,
+ytd-app[ytdeskop-compact] #chips .yt-chip {
+    height: 32px !important;
+    padding: 0 14px !important;
+    font-size: 13px !important;
+}
+
+ytd-app[ytdeskop-compact] ytd-guide-entry-renderer,
+ytd-app[ytdeskop-compact] ytd-mini-guide-entry-renderer {
+    margin: 1px 8px !important;
+    padding: 6px 12px !important;
+}
+
+ytd-app[ytdeskop-compact] ytd-comment-thread-renderer,
+ytd-app[ytdeskop-compact] ytd-comment-renderer {
+    padding: 6px 12px !important;
+}
+
+/* ==========================================================================
+   24. HIDE SHORTS
+   Removes Shorts from home feed and other surfaces.
+   ========================================================================== */
+ytd-app[ytdeskop-hide-shorts] ytd-reel-shelf-renderer,
+ytd-app[ytdeskop-hide-shorts] ytd-rich-shelf-renderer[is-shorts],
+ytd-app[ytdeskop-hide-shorts] ytd-reel-item-renderer,
+ytd-app[ytdeskop-hide-shorts] ytd-shorts-lockup-view-model,
+ytd-app[ytdeskop-hide-shorts] ytd-shorts-lockup-view-model-v2,
+ytd-app[ytdeskop-hide-shorts] ytd-rich-item-renderer[ytd-shorts],
+ytd-app[ytdeskop-hide-shorts] .ytLockupViewModelHost[is-shorts] {
+    display: none !important;
+}
+
+/* Hide Shorts entry in guide */
+ytd-app[ytdeskop-hide-shorts] ytd-guide-entry-renderer[title="Shorts"],
+ytd-app[ytdeskop-hide-shorts] ytd-mini-guide-entry-renderer[title="Shorts"] {
+    display: none !important;
+}
+
+/* ==========================================================================
+   25. ADDITIONAL FIXES
+   Fixes for common alignment and rendering issues.
+   ========================================================================== */
+
+/* Fix search box alignment on all pages */
+.ytSearchboxComponentInputWrapper,
+#container.ytd-searchbox {
+    min-width: 0 !important;
+    flex: 1 1 auto !important;
+}
+
+/* Ensure search box doesn't overflow on narrow windows */
+@media (max-width: 800px) {
+    .ytSearchboxComponentInputWrapper {
+        max-width: 100% !important;
+    }
+}
+
+/* Fix video player controls z-index in windowed fullscreen */
+ytd-app[windowed-fullscreen] .ytp-chrome-bottom {
+    z-index: 2147483640 !important;
+}
+
+/* Fix mini player in windowed fullscreen */
+ytd-app[windowed-fullscreen] ytd-miniplayer {
+    display: none !important;
+}
+
+/* Ensure engagement panels don't overlap in windowed fullscreen */
+ytd-app[windowed-fullscreen] ytd-engagement-panel-section-list-renderer {
+    display: none !important;
+}
+
+/* Fix live chat in windowed fullscreen */
+ytd-app[windowed-fullscreen] ytd-live-chat-frame {
+    display: none !important;
+}
+
+/* Prevent text selection on UI buttons */
+.ytp-button,
+.ytSearchboxComponentSearchButton,
+.ytSearchboxComponentClearButton,
+ytd-masthead yt-icon-button,
+ytd-masthead ytd-button-renderer yt-button-shape button,
+#ytdeskop-settings-button,
+#ytdeskop-settings-panel button,
+.ytdeskop-toggle {
+    user-select: none !important;
+    -webkit-user-select: none !important;
+}
+
+/* Fix scrollbar in settings panel */
+#ytdeskop-settings-panel section::-webkit-scrollbar {
+    width: 8px !important;
+}
+
+#ytdeskop-settings-panel section::-webkit-scrollbar-track {
+    background: transparent !important;
+}
+
+#ytdeskop-settings-panel section::-webkit-scrollbar-thumb {
+    background-color: rgba(255, 255, 255, 0.14) !important;
+    border: 2px solid transparent !important;
+    background-clip: content-box !important;
+    border-radius: var(--ios-r-pill) !important;
+}
+
+#ytdeskop-settings-panel section::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(255, 255, 255, 0.30) !important;
+}
+
+/* Fix hover states on touch devices */
+@media (hover: none) {
+    .ytLockupViewModelHost.ytLockupViewModelVertical:hover,
+    ytd-rich-grid-media:hover,
+    ytd-grid-video-renderer #dismissible:hover,
+    ytd-reel-item-renderer:hover,
+    ytd-shorts-lockup-view-model:hover {
+        transform: none !important;
+        background: var(--ios-glass-1) !important;
+        box-shadow: var(--ios-shadow-md) !important;
+    }
+    
+    .ytp-button:hover {
+        background: transparent !important;
+    }
+    
+    #ytdeskop-settings-button:hover {
+        transform: none !important;
+        box-shadow: var(--ios-shadow-md) !important;
+    }
+}
+
+/* Fix reduced motion for windowed fullscreen indicator */
+@media (prefers-reduced-motion: reduce) {
+    #ytdeskop-windowed-fs-indicator {
+        animation: none !important;
+        opacity: 1 !important;
+    }
+    
+    #ytdeskop-settings-panel {
+        animation: none !important;
+        opacity: 1 !important;
+    }
+}
+
+/* Fix high contrast mode for settings panel */
+@media (forced-colors: active) {
+    #ytdeskop-settings-button,
+    #ytdeskop-settings-panel {
+        background: Canvas !important;
+        border: 1px solid CanvasText !important;
+        box-shadow: none !important;
+    }
+    
+    .ytdeskop-toggle {
+        background: Canvas !important;
+        border: 1px solid CanvasText !important;
+    }
+    
+    .ytdeskop-toggle.active {
+        background: Highlight !important;
+        border-color: Highlight !important;
+    }
+    
+    .ytdeskop-select {
+        background: Canvas !important;
+        border: 1px solid CanvasText !important;
+        color: CanvasText !important;
+    }
+    
+    .ytdeskop-shortcut {
+        background: Canvas !important;
+        border: 1px solid CanvasText !important;
+        color: CanvasText !important;
+    }
+    
+    .ytdeskop-shortcut kbd {
+        background: Canvas !important;
+        border: 1px solid CanvasText !important;
+        color: CanvasText !important;
+    }
+}
+
+/* Ensure backdrop-filter fallback works */
+@supports not ((backdrop-filter: blur(2px)) or (-webkit-backdrop-filter: blur(2px))) {
+    #ytdeskop-settings-button,
+    #ytdeskop-settings-panel,
+    #ytdeskop-windowed-fs-indicator {
+        background: rgba(18, 21, 32, 0.94) !important;
+    }
+    
+    .ytdeskop-toggle {
+        background: rgba(255, 255, 255, 0.06) !important;
+    }
+    
+    .ytdeskop-toggle.active {
+        background: var(--ios-accent) !important;
+    }
+}

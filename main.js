@@ -1,6 +1,6 @@
 ﻿const fs = require('fs');
 const path = require('path');
-const { app, BrowserWindow, dialog, nativeTheme, shell, ipcMain, globalShortcut } = require('electron');
+const { app, BrowserWindow, dialog, nativeTheme, shell, ipcMain, globalShortcut, screen } = require('electron');
 
 // The glass theme lives beside this file so it can be edited without touching
 // the launcher. Electron's insertCSS only applies to the document that is
@@ -412,37 +412,269 @@ const togglePip = async (win) => {
   }
 };
 
-// IPC handlers (guarded for test environments without ipcMain)
-if (ipcMain) {
-  ipcMain.on('pip-action', (_event, action) => {
-    if (!pipWindow || pipWindow.isDestroyed()) return;
+// --- Windowed Fullscreen (Cinema Mode) support ---
+let windowedFullscreenState = false;
 
-    switch (action.type) {
-      case 'load-video':
-        pipWindow.webContents.send('pip-command', {
-          type: 'load-video',
-          videoId: action.videoId,
-          seekTime: action.seekTime || 0
+// Toggle windowed fullscreen
+const toggleWindowedFullscreen = async (win) => {
+  try {
+    if (!win || win.isDestroyed()) {
+      console.warn('toggleWindowedFullscreen called with invalid window');
+      return;
+    }
+
+    windowedFullscreenState = !windowedFullscreenState;
+
+    await win.webContents.executeJavaScript(`
+      (() => {
+        document.documentElement.toggleAttribute('windowed-fullscreen', ${windowedFullscreenState});
+        const indicator = document.getElementById('ytdeskop-windowed-fs-indicator');
+        if (indicator) indicator.remove();
+        
+        if (${windowedFullscreenState}) {
+          const div = document.createElement('div');
+          div.id = 'ytdeskop-windowed-fs-indicator';
+          div.textContent = 'Windowed Fullscreen (Press F to exit)';
+          document.body.appendChild(div);
+          setTimeout(() => div.remove(), 3000);
+        }
+      })()
+    `).catch((error) => {
+      console.error(`Windowed fullscreen toggle failed: ${error.message}`);
+    });
+
+    // Also send IPC event for any listeners
+    win.webContents.send('windowed-fullscreen-changed', windowedFullscreenState);
+  } catch (error) {
+    console.error(`toggleWindowedFullscreen error: ${error.message}`);
+  }
+};
+
+// --- Floating Settings Menu support ---
+const injectSettingsMenu = async (win) => {
+  try {
+    if (!win || win.isDestroyed()) return;
+
+    await win.webContents.executeJavaScript(`
+      (() => {
+        if (document.getElementById('ytdeskop-settings-button')) return;
+
+        // Settings button
+        const btn = document.createElement('button');
+        btn.id = 'ytdeskop-settings-button';
+        btn.title = 'Settings (Ctrl+,)';
+        btn.innerHTML = \`
+          <svg viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.31.06-.63.06-.94 0-.31-.02-.63-.06-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.59-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.56.24-1.09.56-1.59.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.04.31-.06.63-.06.94s.02.63.06.94l-2.03 1.58c-.12.21-.08.47.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.56.38 1.09.7 1.59.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .43-.17.47-.41l.36-2.54c.56-.24 1.09-.56 1.59-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.2-.14.23-.41.12-.61l-2.03-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg>
+        \`;
+
+        // Settings panel
+        const panel = document.createElement('div');
+        panel.id = 'ytdeskop-settings-panel';
+        panel.innerHTML = \`
+          <header>
+            <h3>Settings</h3>
+            <button id="ytdeskop-settings-close" aria-label="Close">×</button>
+          </header>
+          <section>
+            <div class="setting-group">
+              <span class="setting-label">Video</span>
+              <div class="setting-item">
+                <div class="setting-info">
+                  <span class="setting-title">Windowed Fullscreen</span>
+                  <span class="setting-description">Cinema mode within the app window</span>
+                </div>
+                <button class="ytdeskop-toggle" id="ytdeskop-toggle-windowed-fs" aria-label="Toggle windowed fullscreen"></button>
+              </div>
+              <div class="setting-item">
+                <div class="setting-info">
+                  <span class="setting-title">Auto HD</span>
+                  <span class="setting-description">Always play at highest quality</span>
+                </div>
+                <button class="ytdeskop-toggle" id="ytdeskop-toggle-auto-hd" aria-label="Toggle auto HD"></button>
+              </div>
+              <div class="setting-item">
+                <div class="setting-info">
+                  <span class="setting-title">Theatre Mode</span>
+                  <span class="setting-description">Default to theatre mode on watch pages</span>
+                </div>
+                <button class="ytdeskop-toggle" id="ytdeskop-toggle-theatre" aria-label="Toggle theatre mode"></button>
+              </div>
+            </div>
+            <div class="setting-group">
+              <span class="setting-label">Interface</span>
+              <div class="setting-item">
+                <div class="setting-info">
+                  <span class="setting-title">Compact Mode</span>
+                  <span class="setting-description">Reduce spacing for more content</span>
+                </div>
+                <button class="ytdeskop-toggle" id="ytdeskop-toggle-compact" aria-label="Toggle compact mode"></button>
+              </div>
+              <div class="setting-item">
+                <div class="setting-info">
+                  <span class="setting-title">Hide Shorts</span>
+                  <span class="setting-description">Remove Shorts from home feed</span>
+                </div>
+                <button class="ytdeskop-toggle" id="ytdeskop-toggle-hide-shorts" aria-label="Toggle hide shorts"></button>
+              </div>
+            </div>
+            <div class="setting-group">
+              <span class="setting-label">Playback</span>
+              <div class="setting-item">
+                <div class="setting-info">
+                  <span class="setting-title">Default Speed</span>
+                  <span class="setting-description">Set default playback speed</span>
+                </div>
+                <select class="ytdeskop-select" id="ytdeskop-select-speed">
+                  <option value="0.25">0.25x</option>
+                  <option value="0.5">0.5x</option>
+                  <option value="0.75">0.75x</option>
+                  <option value="1" selected>1x (Normal)</option>
+                  <option value="1.25">1.25x</option>
+                  <option value="1.5">1.5x</option>
+                  <option value="1.75">1.75x</option>
+                  <option value="2">2x</option>
+                </select>
+              </div>
+              <div class="setting-item">
+                <div class="setting-info">
+                  <span class="setting-title">Auto-play Next</span>
+                  <span class="setting-description">Automatically play next video</span>
+                </div>
+                <button class="ytdeskop-toggle" id="ytdeskop-toggle-autoplay" aria-label="Toggle autoplay"></button>
+              </div>
+            </div>
+            <div class="setting-group">
+              <span class="setting-label">Shortcuts</span>
+              <div class="setting-item">
+                <span class="setting-title">Toggle Windowed FS</span>
+                <span class="ytdeskop-shortcut"><kbd>F</kbd></span>
+              </div>
+              <div class="setting-item">
+                <span class="setting-title">Picture-in-Picture</span>
+                <span class="ytdeskop-shortcut"><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd></span>
+              </div>
+              <div class="setting-item">
+                <span class="setting-title">Open Settings</span>
+                <span class="ytdeskop-shortcut"><kbd>Ctrl</kbd>+<kbd>,</kbd></span>
+              </div>
+              <div class="setting-item">
+                <span class="setting-title">Focus Search</span>
+                <span class="ytdeskop-shortcut"><kbd>/</kbd></span>
+              </div>
+            </div>
+          </section>
+        \`;
+
+        document.body.appendChild(btn);
+        document.body.appendChild(panel);
+
+        // Toggle panel
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          panel.classList.toggle('open');
         });
-        break;
-      case 'play':
-        pipWindow.webContents.send('pip-command', { type: 'play' });
-        break;
-      case 'pause':
-        pipWindow.webContents.send('pip-command', { type: 'pause' });
-        break;
-      case 'seek-to':
-        pipWindow.webContents.send('pip-command', { type: 'seek-to', time: action.time });
-        break;
-    }
-  });
 
-  ipcMain.on('pip-toggle', (event) => {
-    if (mainWindow && !mainWindow.isDestroyed()) {
-      togglePip(mainWindow);
-    }
-  });
-}
+        // Close panel
+        panel.querySelector('#ytdeskop-settings-close').addEventListener('click', () => {
+          panel.classList.remove('open');
+        });
+
+        // Close on outside click
+        document.addEventListener('click', (e) => {
+          if (!panel.contains(e.target) && e.target !== btn) {
+            panel.classList.remove('open');
+          }
+        });
+
+        // Windowed fullscreen toggle
+        panel.querySelector('#ytdeskop-toggle-windowed-fs').addEventListener('click', (e) => {
+          e.target.classList.toggle('active');
+          if (window.ytdAPI && window.ytdAPI.toggleWindowedFullscreen) {
+            window.ytdAPI.toggleWindowedFullscreen();
+          }
+        });
+
+        // Sync windowed fullscreen state
+        const syncWindowedFS = () => {
+          const toggle = panel.querySelector('#ytdeskop-toggle-windowed-fs');
+          if (document.documentElement.hasAttribute('windowed-fullscreen')) {
+            toggle.classList.add('active');
+          } else {
+            toggle.classList.remove('active');
+          }
+        };
+        syncWindowedFS();
+
+        // Compact mode toggle
+        panel.querySelector('#ytdeskop-toggle-compact').addEventListener('click', (e) => {
+          e.target.classList.toggle('active');
+          document.documentElement.toggleAttribute('ytdeskop-compact', e.target.classList.contains('active'));
+        });
+
+        // Hide shorts toggle
+        panel.querySelector('#ytdeskop-toggle-hide-shorts').addEventListener('click', (e) => {
+          e.target.classList.toggle('active');
+          document.documentElement.toggleAttribute('ytdeskop-hide-shorts', e.target.classList.contains('active'));
+        });
+
+        // Theatre mode toggle
+        panel.querySelector('#ytdeskop-toggle-theatre').addEventListener('click', (e) => {
+          e.target.classList.toggle('active');
+          if (window.ytdAPI && window.ytdAPI.toggleTheatre) {
+            window.ytdAPI.toggleTheatre();
+          }
+        });
+
+        // Speed selector
+        panel.querySelector('#ytdeskop-select-speed').addEventListener('change', (e) => {
+          if (window.ytdAPI && window.ytdAPI.setPlaybackSpeed) {
+            window.ytdAPI.setPlaybackSpeed(parseFloat(e.target.value));
+          }
+        });
+
+        // Keyboard shortcuts
+        document.addEventListener('keydown', (e) => {
+          // F - Windowed fullscreen
+          if (e.key.toLowerCase() === 'f' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+            const target = e.target;
+            const isInput = target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable;
+            if (!isInput) {
+              e.preventDefault();
+              if (window.ytdAPI && window.ytdAPI.toggleWindowedFullscreen) {
+                window.ytdAPI.toggleWindowedFullscreen();
+              }
+            }
+          }
+          // Ctrl+, - Settings
+          if (e.key === ',' && (e.ctrlKey || e.metaKey)) {
+            e.preventDefault();
+            panel.classList.toggle('open');
+          }
+        });
+
+        // Expose API for main process
+        window.ytdeskopSettings = {
+          setCompact: (enabled) => {
+            document.documentElement.toggleAttribute('ytdeskop-compact', enabled);
+            const toggle = panel.querySelector('#ytdeskop-toggle-compact');
+            if (enabled) toggle.classList.add('active');
+            else toggle.classList.remove('active');
+          },
+          setHideShorts: (enabled) => {
+            document.documentElement.toggleAttribute('ytdeskop-hide-shorts', enabled);
+            const toggle = panel.querySelector('#ytdeskop-toggle-hide-shorts');
+            if (enabled) toggle.classList.add('active');
+            else toggle.classList.remove('active');
+          }
+        };
+      })()
+    `).catch((error) => {
+      console.error(`Settings menu injection failed: ${error.message}`);
+    });
+  } catch (error) {
+    console.error(`injectSettingsMenu error: ${error.message}`);
+  }
+};
 
 function createWindow() {
   const win = new BrowserWindow({
@@ -503,9 +735,11 @@ function createWindow() {
     });
   });
 
-  win.webContents.on('did-finish-load', () => {
+  win.webContents.on('did-finish-load', async () => {
     if (!isYouTubeUrl(win.webContents.getURL())) return;
     applyTheme(win.webContents);
+    // Inject settings menu after theme is applied
+    await injectSettingsMenu(win);
   });
 
   // Handle window close - close PiP window too
@@ -525,6 +759,66 @@ function createWindow() {
 
 // The theme paints a dark page, so pin the renderer to dark instead of
 // depending on the OS theme or the YouTube appearance setting.
+// IPC handlers (guarded for test environments without ipcMain)
+if (ipcMain) {
+  ipcMain.on('pip-action', (_event, action) => {
+    if (!pipWindow || pipWindow.isDestroyed()) return;
+
+    switch (action.type) {
+      case 'load-video':
+        pipWindow.webContents.send('pip-command', {
+          type: 'load-video',
+          videoId: action.videoId,
+          seekTime: action.seekTime || 0
+        });
+        break;
+      case 'play':
+        pipWindow.webContents.send('pip-command', { type: 'play' });
+        break;
+      case 'pause':
+        pipWindow.webContents.send('pip-command', { type: 'pause' });
+        break;
+      case 'seek-to':
+        pipWindow.webContents.send('pip-command', { type: 'seek-to', time: action.time });
+        break;
+    }
+  });
+
+  ipcMain.on('pip-toggle', (event) => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      togglePip(mainWindow);
+    }
+  });
+
+  ipcMain.on('windowed-fullscreen-toggle', (event) => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      toggleWindowedFullscreen(mainWindow);
+    }
+  });
+
+  ipcMain.on('toggle-theatre', (event) => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.executeJavaScript(`
+        (() => {
+          const btn = document.querySelector('.ytp-size-button, [aria-label*="Theatre"], [aria-label*="theatre"]');
+          if (btn) btn.click();
+        })()
+      `).catch(() => {});
+    }
+  });
+
+  ipcMain.on('set-playback-speed', (event, speed) => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.executeJavaScript(`
+        (() => {
+          const video = document.querySelector('video');
+          if (video) video.playbackRate = ${speed};
+        })()
+      `).catch(() => {});
+    }
+  });
+}
+
 nativeTheme.themeSource = 'dark';
 
 if (isDev) watchTheme();
@@ -575,6 +869,51 @@ if (!app.requestSingleInstanceLock()) {
         }
       } catch (error) {
         console.error(`Failed to register PiP shortcut: ${error.message}`);
+      }
+
+      // Register global shortcut for Windowed Fullscreen (F)
+      try {
+        const registered = globalShortcut.register('F', () => {
+          try {
+            if (mainWindow) toggleWindowedFullscreen(mainWindow);
+            else console.warn('Windowed fullscreen shortcut fired but mainWindow is null');
+          } catch (error) {
+            console.error(`Windowed fullscreen shortcut error: ${error.message}`);
+          }
+        });
+        if (!registered) {
+          console.warn('Failed to register F global shortcut (may conflict with another app)');
+        } else {
+          console.log('Windowed fullscreen shortcut F registered');
+        }
+      } catch (error) {
+        console.error(`Failed to register windowed fullscreen shortcut: ${error.message}`);
+      }
+
+      // Register global shortcut for Settings (Ctrl+,)
+      try {
+        const registered = globalShortcut.register('Control+,', () => {
+          try {
+            if (mainWindow) {
+              mainWindow.webContents.executeJavaScript(`
+                (() => {
+                  const panel = document.getElementById('ytdeskop-settings-panel');
+                  if (panel) panel.classList.toggle('open');
+                })()
+              `).catch(() => {});
+            }
+            else console.warn('Settings shortcut fired but mainWindow is null');
+          } catch (error) {
+            console.error(`Settings shortcut error: ${error.message}`);
+          }
+        });
+        if (!registered) {
+          console.warn('Failed to register Ctrl+, global shortcut (may conflict with another app)');
+        } else {
+          console.log('Settings shortcut Ctrl+, registered');
+        }
+      } catch (error) {
+        console.error(`Failed to register settings shortcut: ${error.message}`);
       }
     }
   }).catch((error) => {
